@@ -34,8 +34,17 @@ bool AllowDigishieldMinDifficultyForBlock(const CBlockIndex* pindexLast, const C
     // if (!params.fPowAllowDigishieldMinDifficultyBlocks)
         return false;
 
-    // Allow for a minimum block time if the elapsed time > 2*nTargetSpacing
-    return (pblock->GetBlockTime() > pindexLast->GetBlockTime() + params.nPowTargetSpacing*2);
+    // Prevent block storm attacks by disallowing consecutive minimum difficulty blocks.
+    // This stops attackers from chaining minimum difficulty blocks indefinitely.
+    if (pindexLast->nBits == UintToArith256(params.powLimit).GetCompact())
+        return false;
+
+    // Prevent time-warps where the GetMedianTimePast is more than the last block time
+    if(pblock->GetBlockTime() <= pindexLast->GetMedianTimePast() + params.nPowTargetSpacing * 10)
+        return false;
+    
+    // Allow for a minimum block time if the elapsed time > 10*nTargetSpacing
+    return (pblock->GetBlockTime() > pindexLast->GetBlockTime() + params.nPowTargetSpacing * 10);
 }
 
 unsigned int CalculateDogecoinNextWorkRequired(const CBlockIndex* pindexLast, int64_t nFirstBlockTime, const Consensus::Params& params)
