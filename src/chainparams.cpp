@@ -6,6 +6,7 @@
 
 #include "chainparams.h"
 #include "consensus/merkle.h"
+#include "arith_uint256.h"
 
 #include "tinyformat.h"
 #include "util.h"
@@ -376,15 +377,17 @@ static CTestNetParams testNetParams;
 /**
  * Testnet4
  *
- * Testnet4 is a new testnet that starts fresh with Digishield and AuxPoW
- * enabled from the genesis block.
+ * Testnet4 is a new testnet that starts fresh with Digishield from genesis
+ * and AuxPoW enabled from block 1.
  */
 class CTestNet4Params : public CChainParams {
+private:
+    Consensus::Params auxpowConsensus;
 public:
     CTestNet4Params() {
         strNetworkID = "testnet4";
 
-        // Digishield + AuxPoW enabled from block 0
+        // Digishield from block 0, legacy blocks allowed for genesis only
         consensus.nHeightEffective = 0;
         consensus.nPowTargetTimespan = 60; // Digishield: 1 minute
         consensus.nPowTargetSpacing = 60; // 1 minute
@@ -398,12 +401,11 @@ public:
         consensus.nMajorityEnforceBlockUpgrade = 501;
         consensus.nMajorityRejectBlockOutdated = 750;
         consensus.nMajorityWindow = 1000;
-        // BIP34 enabled from genesis
         consensus.BIP34Height = 1;
         consensus.BIP34Hash = uint256();
         consensus.BIP65Height = 1;
         consensus.BIP66Height = 1;
-        consensus.powLimit = uint256S("0x00000fffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"); // ~uint256(0) >> 20;
+        consensus.powLimit = uint256S("0x0000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"); // ~uint256(0) >> 16;
         consensus.fPowNoRetargeting = false;
         consensus.nRuleChangeActivationThreshold = 2880; // 2 days
         consensus.nMinerConfirmationWindow = 10080; // 60 * 24 * 7 = 10,080 blocks, or one week
@@ -427,13 +429,19 @@ public:
         // By default assume that the signatures in ancestors of this block are valid.
         consensus.defaultAssumeValid = uint256S("0x00");
 
-        // AuxPoW parameters - enabled from genesis
+        // AuxPoW parameters
         consensus.nAuxpowChainId = 0x0062; // 98 - Josh Wise!
         consensus.fStrictChainId = false;
-        consensus.fAllowLegacyBlocks = false; // AuxPoW only from genesis
+        consensus.fAllowLegacyBlocks = true; // Allow legacy block for genesis
 
-        // No need for consensus tree since all rules apply from genesis
-        pConsensusRoot = &consensus;
+        // AuxPoW mandatory from block 1
+        auxpowConsensus = consensus;
+        auxpowConsensus.nHeightEffective = 1;
+        auxpowConsensus.fAllowLegacyBlocks = false;
+
+        // Consensus tree: genesis allows legacy, block 1+ requires auxpow
+        pConsensusRoot = &auxpowConsensus;
+        auxpowConsensus.pLeft = &consensus;
 
         pchMessageStart[0] = 0xfc;
         pchMessageStart[1] = 0xc1;
@@ -442,11 +450,11 @@ public:
         nDefaultPort = 44557; // Different from testnet3 (44556)
         nPruneAfterHeight = 1000;
 
-        // New genesis block for testnet4
-        // Timestamp: January 1, 2025 00:00:00 UTC
-        genesis = CreateGenesisBlock(1735689600, 2001199, 0x1e0ffff0, 1, 88 * COIN);
+        // Genesis block
+        genesis = CreateGenesisBlock(1735689600, 139798, 0x1f00ffff, 1, 88 * COIN);
         consensus.hashGenesisBlock = genesis.GetHash();
-        assert(consensus.hashGenesisBlock == uint256S("0x00000cebb2f9a3f9ca3702ef387474fe8ffd82b92d6531b578190f6dfd432422"));
+        auxpowConsensus.hashGenesisBlock = consensus.hashGenesisBlock;
+        assert(consensus.hashGenesisBlock == uint256S("0xc3c203ef171f54846cf9ec938b0f739c0ef42e8818eaf4773aa2ce4e14e0b077"));
         assert(genesis.hashMerkleRoot == uint256S("0x5b2a3f53f605d62c53e62932dac6925e3d74afa5a4b459745c36d42d0ed26a69"));
 
         vSeeds.clear();
