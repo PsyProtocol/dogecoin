@@ -389,8 +389,8 @@ public:
 
         // Digishield from block 0, legacy blocks allowed for genesis only
         consensus.nHeightEffective = 0;
-        consensus.nPowTargetTimespan = 30; // Digishield: 15 seconds
-        consensus.nPowTargetSpacing = 30; // 15 seconds
+        consensus.nPowTargetTimespan = 30; // Digishield: 30 seconds
+        consensus.nPowTargetSpacing = 30; // 30 seconds
         consensus.fDigishieldDifficultyCalculation = true;
         consensus.fSimplifiedRewards = true;
         consensus.nCoinbaseMaturity = 2;
